@@ -1,0 +1,4 @@
+streamlit
+mistralai
+faiss-cpu
+numpy
