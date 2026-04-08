@@ -2,9 +2,8 @@ import json
 import streamlit as st
 from src.agent_tools import get_banking_data, execute_transfer, request_card_block
 
-# ==========================================
-# 1. TOOL DEFINITIONS
-# ==========================================
+# --- 1. Tools ---
+
 TOOLS = [
     {
         "type": "function",
@@ -74,9 +73,8 @@ TOOLS = [
     }
 ]
 
-# ==========================================
-# 2. GUARDRAILS
-# ==========================================
+# --- 2. Guardrail ---
+
 def input_guardrail_llm(client, user_query, current_user_id):
     guard_prompt = f"""
     Your role is to classify a banking client's request.
@@ -107,21 +105,20 @@ def input_guardrail_llm(client, user_query, current_user_id):
     except:
         return False, "Technical verification error."
 
-# ==========================================
-# 3. CORE AGENT LOGIC
-# ==========================================
+### --- 3. Core Agent --- ###
+
 def run_banking_agent(client, user_query, user_id, kb_manager):
-    # 1. Add USER query to history
+    # Add user query to history
     st.session_state.messages.append({"role": "user", "content": user_query})
 
-    # --- 2. INPUT GUARDRAIL ---
+    # Check the compliance of the query
     is_safe, reason = input_guardrail_llm(client, user_query, user_id)
     if not is_safe:
         error_msg = f"🚫 Request denied: {reason}"
         st.session_state.messages.append({"role": "assistant", "content": error_msg})
         return error_msg
 
-    # 3. First LLM Call (allowing for tool selection)
+    # First LLM Call that will detect which tool to use
     response = client.chat.complete(
         model="mistral-small-latest",
         messages=st.session_state.messages,
@@ -131,20 +128,18 @@ def run_banking_agent(client, user_query, user_id, kb_manager):
 
     msg = response.choices[0].message
 
-    # 4. Tool Handling
+    # Tool Router
     if msg.tool_calls:
-        # Crucial: Append the assistant message containing the tool_calls to history first
+        # Append the assistant message containing the tool_calls to history
         st.session_state.messages.append(msg)
 
-        # Iterate through EVERY tool call requested
-        for tool_call in msg.tool_calls:
+        for tool_call in msg.tool_calls: # Iterate through every tool call requested
             func_name = tool_call.function.name
             args = json.loads(tool_call.function.arguments)
             tool_call_id = tool_call.id
 
-            # Execute logic based on function name
             data = None
-            try:
+            try: # catch potential errors instead of having the whold app crashing
                 if func_name == "get_banking_data":
                     data = get_banking_data(user_id, **args)
                 elif func_name == "execute_transfer":
@@ -159,7 +154,7 @@ def run_banking_agent(client, user_query, user_id, kb_manager):
             except Exception as e:
                 data = {"error": str(e)}
 
-            # Add EACH tool result to history with the matching tool_call_id
+            # Append the tool result to history
             st.session_state.messages.append({
                 "role": "tool",
                 "name": func_name,
@@ -167,17 +162,16 @@ def run_banking_agent(client, user_query, user_id, kb_manager):
                 "tool_call_id": tool_call_id
             })
 
-        # 5. Second call for final answer (after all tool results are added)
+        # Second call for final answer, after all tool results are added
         final_response = client.chat.complete(
             model="mistral-small-latest",
             messages=st.session_state.messages
         )
         answer = final_response.choices[0].message.content
     else:
-        # No tool calls needed, use the initial response content
+        # if there is no tool call, use the initial response content
         answer = msg.content
 
-    # --- 6. FINAL UPDATE & TREND DETECTION ---
     st.session_state.messages.append({"role": "assistant", "content": answer})
 
     # Detect Sales Opportunities

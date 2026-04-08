@@ -1,8 +1,7 @@
 import streamlit as st
 
-# ==========================================
-# 1. INITIAL DATA (The Template)
-# ==========================================
+# 1. Synthetic data to mimic user data
+
 initial_db = {
     "Jean Dupont": {
         "accounts": {
@@ -22,18 +21,14 @@ initial_db = {
     }
 }
 
-# ==========================================
-# 2. STATE HELPER
-# ==========================================
+# 2. Intialize the database
 def get_db():
     """Ensures the database is initialized in session_state and returns it."""
     if "db" not in st.session_state:
         st.session_state.db = initial_db
     return st.session_state.db
 
-# ==========================================
-# 3. BANKING TOOLS
-# ==========================================
+# 3. Tools
 
 def get_banking_data(user_id, data_type, sub_filter=None):
     """Retrieves specific data for a user (balances, transactions, or limits)."""
@@ -48,9 +43,9 @@ def get_banking_data(user_id, data_type, sub_filter=None):
     
     if data_type == "transactions":
         if sub_filter:
-            # Filter transactions by category if a filter is provided
+            # Filter transactions by category
             return [t for t in user["transactions"] if sub_filter.lower() in t["category"].lower()]
-        return user["transactions"][-5:] # Return last 5 transactions by default
+        return user["transactions"][-5:] # Return last 5 transactions
     
     if data_type == "limits":
         return user["limits"]
@@ -62,7 +57,7 @@ def execute_transfer(sender_name, recipient_name, amount):
     db = get_db()
     sender = db.get(sender_name)
     
-    # Robust recipient matching (case-insensitive and trimmed)
+    # Robust recipient matching with lower characters and no space
     recipient_key = next((k for k in db if k.lower() == recipient_name.lower().strip()), None)
 
     if not recipient_key:
@@ -71,12 +66,12 @@ def execute_transfer(sender_name, recipient_name, amount):
     if sender["accounts"]["checking"]["balance"] < amount:
         return {"status": "error", "message": "Insufficient balance in checking account."}
 
-    # Technical Execution: Update balances
+    # Update balances
     sender["accounts"]["checking"]["balance"] -= amount
     db[recipient_key]["accounts"]["checking"]["balance"] += amount
     
     # Transaction History Updates
-    current_date = "2026-04-07"
+    current_date = "2026-04-12"
     
     sender["transactions"].append({
         "date": current_date, 

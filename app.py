@@ -1,16 +1,13 @@
 import streamlit as st
 from mistralai.client import Mistral
 import json
-
-# Internal Modular Imports
 from src.agent_tools import get_db
 from src.rag_engine import KnowledgeManager
 from src.ai_agent import run_banking_agent
 from data.knowledge_docs import KNOWLEDGE_DOCUMENTS
 
-# ==========================================
-# 1. CONFIGURATION & SECURITY
-# ==========================================
+# --- 1.Configuration ---
+
 st.set_page_config(page_title="BNP Paribas AI Agent", layout="wide")
 
 with st.sidebar:
@@ -26,16 +23,17 @@ with st.sidebar:
 client = Mistral(api_key=api_key)
 
 @st.cache_resource
+
+# Initialize the RAG
 def init_rag(_client):
     """Initializes and caches the RAG system."""
     return KnowledgeManager(KNOWLEDGE_DOCUMENTS, _client)
 
 kb_manager = init_rag(client)
 
-# ==========================================
-# 2. SESSION STATE MANAGEMENT
-# ==========================================
-db = get_db()  # Access the centralized mock database
+# --- 2. Initialize session state ---
+
+db = get_db() # access database
 
 if "messages" not in st.session_state or len(st.session_state.messages) == 0:
     st.session_state.messages = [
@@ -55,9 +53,9 @@ if "opportunities" not in st.session_state:
 if "current_user" not in st.session_state:
     st.session_state.current_user = "Jean Dupont"
 
-# ==========================================
-# 3. SIDEBAR NAVIGATION
-# ==========================================
+
+# --- 3. Create Sidebar --- 
+
 with st.sidebar:
     st.divider()
     st.title("User Space")
@@ -75,20 +73,19 @@ with st.sidebar:
 
 user_id = st.session_state.current_user
 
-# ==========================================
-# 4. MAIN INTERFACE
-# ==========================================
+# --- 4. Create Main Interface
+
 st.title("🤖 BNP Paribas Virtual Assistant")
 st.write(f"Welcome back, **{user_id}**!")
 
 tab_client, tab_admin = st.tabs(["💬 Client Space", "🏦 Advisor Dashboard"])
 
-# --- TAB 1: CLIENT SPACE ---
+# --- Customer tab ---
 with tab_client:
     user_info = db.get(user_id)
     
     if user_info:
-        # Row 1: Metrics & Transactions
+        # 1st Part : Compute metrics and transactions, display them on row 1
         col_metrics, col_transac = st.columns([1, 2])
         
         with col_metrics:
@@ -101,59 +98,58 @@ with tab_client:
 
         with col_transac:
             st.subheader("💸 Recent Activity")
-            # Show last 3 transactions
-            last_three = user_info.get('transactions', [])[-3:]
+            last_three = user_info.get('transactions', [])[-3:] # only last 3 transactions
             st.table(last_three)
         
         st.divider()
 
-        # Row 2: Chatbot
+        # 2nd Part : chatbot
         st.subheader("💬 Personal Assistant")
-        chat_container = st.container(height=400)
+        chat_container = st.container(height=300)
 
         with chat_container:
-            for message in st.session_state.messages:
-                # Handle dictionary or object formats
+            for message in st.session_state.messages: # loop through the list of messages stored in the session state
                 role = message.get("role") if isinstance(message, dict) else getattr(message, 'role', None)
                 content = message.get("content") if isinstance(message, dict) else getattr(message, 'content', None)
                 
-                if role in ["user", "assistant"] and content:
+                if role in ["user", "assistant"] and content: # filter to show only valid user/assistant content.
                     with st.chat_message(role):
                         st.markdown(content)
 
-        if prompt := st.chat_input("How can I help you today?"):
+        if prompt := st.chat_input("How can I help you today?"):  # assign whatever the user types to the variable prompt
             with chat_container:
-                with st.chat_message("user"):
+                with st.chat_message("user"): # container with the question itself
                     st.markdown(prompt)
             
             with st.spinner("Processing request..."):
                 try:
-                    # Logic is fully delegated to the AI Agent module
-                    response = run_banking_agent(client, prompt, user_id, kb_manager)
+                    response = run_banking_agent(client, prompt, user_id, kb_manager) # call the agent to get the response
                     with chat_container:
-                        with st.chat_message("assistant"):
+                        with st.chat_message("assistant"): # print the result in a bubble
                             st.markdown(response)
                     st.rerun() 
                 except Exception as e:
                     st.error(f"An error occurred: {e}")
 
-# --- TAB 2: ADVISOR DASHBOARD ---
+# --- Tab Admin ---
 with tab_admin:
     st.header("🏦 Critical Request Tracking")
     
     if st.session_state.pending_actions:
         st.warning(f"There are {len(st.session_state.pending_actions)} action(s) awaiting validation.")
         
-        for i, action in enumerate(st.session_state.pending_actions):
+        for i, action in enumerate(st.session_state.pending_actions): # iterates through every pending request
+            # wrapping the requests
             with st.expander(f"📌 Request #{i+1}: {action['action'].replace('_', ' ').title()}", expanded=True):
                 col_info, col_btn = st.columns([3, 1])
-                
+                # col with the info about the request
                 with col_info:
                     st.write(f"**Status:** `{action['status']}`")
                     details = action.get('details', {})
                     for key, val in details.items():
                         st.write(f"**{key.capitalize()}:** {val}")
-                
+
+                # col with the action buttons                
                 with col_btn:
                     if st.button("✅ Approve", key=f"val_{i}"):
                         st.session_state.pending_actions.pop(i)
@@ -167,9 +163,9 @@ with tab_admin:
         st.success("✅ No critical actions pending.")
     
     st.divider()
-    
+
     st.subheader("💡 Advisory Opportunities")
-    if st.session_state.opportunities:
+    if st.session_state.opportunities: # flags any opportunities related to loans or credits.
         for opp in st.session_state.opportunities:
             st.info(f"**Client:** {opp['user']} is interested in **{opp['topic']}**.")
             if st.button(f"Send invitation to {opp['user']}", key=f"opp_{opp['user']}"):

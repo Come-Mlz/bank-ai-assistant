@@ -4,21 +4,19 @@ import streamlit as st
 
 class KnowledgeManager:
     def __init__(self, documents, mistral_client):
-        # We pass the client here so the class is self-contained
         self.client = mistral_client
         self.documents = documents
         self.index = None
         self._build_index()
 
-    def _get_embedding(self, text):
-        # Uses the client passed during initialization
-        res = self.client.embeddings.create(model="mistral-embed", inputs=[text])
+    def _get_embedding(self, text): # embeds a single string
+        res = self.client.embeddings.create(model="mistral-embed", inputs=[text]) 
         return np.array(res.data[0].embedding).astype('float32')
 
-    def _build_index(self):
+    def _build_index(self): # builds the database itself
         doc_texts = [f"TITRE: {d['title']}\n{d['content']}" for d in self.documents]
 
-        # Vectorize everything at once
+        # Vectorize everything
         embeddings_res = self.client.embeddings.create(model="mistral-embed", inputs=doc_texts)
         embeddings = np.array([e.embedding for e in embeddings_res.data]).astype('float32')
 

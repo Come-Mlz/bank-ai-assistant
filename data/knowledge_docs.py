@@ -1,3 +1,5 @@
+# Synthetic data created to mimic official documents
+
 KNOWLEDGE_DOCUMENTS = [
     {
         "id": "DOC_001",
