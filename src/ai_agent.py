@@ -9,7 +9,7 @@ TOOLS = [
         "type": "function",
         "function": {
             "name": "get_banking_data",
-            "description": "Retrieves banking info (balance, transactions, IBAN/RIB, limits).",
+            "description": "Retrieves the current user's banking info (balance, transactions, IBAN/RIB, limits). Authorized for the logged-in user.",
             "parameters": {
                 "type": "object",
                 "properties": {
